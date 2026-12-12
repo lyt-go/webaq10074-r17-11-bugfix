@@ -4,6 +4,10 @@ import { downloadJSON } from './json-download.js';
 import { formatPosition, readReleaseDirectory } from './release-package.js';
 import { archiveCase, findDisposition, issueDisposition } from './diagnostic-archive-disposition.js';
 import { makeRecheck } from './diagnostic-recheck.js';
+import {
+  acceptSupplementaryReceipt, confirmSupplementaryWithdrawal, makeSupplementaryOrder,
+  readSupplementaryReceipt, requestSupplementaryWithdrawal, supplementaryStatus,
+} from './diagnostic-supplementary.js';
 
 const element = id => document.querySelector(`#archive-${id}`);
 
@@ -184,5 +188,132 @@ element('close-export').addEventListener('click', async () => {
     showCloseResult(archiveId);
   } catch (error) {
     if (archiveId === selectedArchive()) showCloseResult(archiveId, error);
+  }
+});
+
+const supplementaryForm = element('supplementary');
+const supplementaryOut = element('supplementary-status');
+const supplementaryDetails = element('supplementary-details');
+const supplementaryIssue = element('supplementary-issue');
+const supplementaryWithdraw = element('supplementary-withdraw');
+const supplementaryConfirm = element('supplementary-confirm');
+const supplementaryAccept = element('supplementary-accept');
+const supplementaryDownload = element('supplementary-download');
+const supplementaryReceipt = element('supplementary-receipt');
+const supplementarySelection = () => ({
+  archiveId: element('supplementary-archive').value.trim().toLowerCase(),
+  caseId: element('supplementary-case').value.trim().toLowerCase(),
+});
+
+function renderSupplementary() {
+  const { archiveId, caseId } = supplementarySelection();
+  supplementaryDetails.replaceChildren();
+  supplementaryOut.textContent = '';
+  supplementaryIssue.disabled = true;
+  supplementaryWithdraw.disabled = true;
+  supplementaryConfirm.disabled = true;
+  supplementaryAccept.disabled = true;
+  supplementaryDownload.disabled = true;
+  if (!archiveId || !caseId) return;
+  let closed;
+  try {
+    closed = archiveCloseStatus(archiveId).close;
+  } catch {
+    supplementaryOut.textContent = '没有找到已入库的轮次。';
+    return;
+  }
+  if (!closed) {
+    supplementaryOut.textContent = '该轮次尚未结轮，不能办理补检。';
+    return;
+  }
+  if (!archiveCase(archiveId, caseId)) {
+    supplementaryOut.textContent = '没有找到该轮次的原诊断单。';
+    return;
+  }
+  const { record, state } = supplementaryStatus(archiveId, caseId);
+  supplementaryIssue.disabled = !(state === 'none' || state === 'withdrawn');
+  supplementaryWithdraw.disabled = state !== 'issued';
+  supplementaryConfirm.disabled = state !== 'withdrawal-requested';
+  supplementaryAccept.disabled = !(state === 'issued' || state === 'withdrawal-requested');
+  supplementaryDownload.disabled = state !== 'completed';
+  if (state === 'none') {
+    supplementaryOut.textContent = '该诊断单尚未办理补检。';
+    return;
+  }
+  const items = [`补检批次 ${record.order.attempt}`, `工单签发 ${record.order.issuedAt}`];
+  if (record.withdrawalRequestedAt) items.push(`撤回申请 ${record.withdrawalRequestedAt}`);
+  if (record.withdrawnAt) items.push(`撤回确认 ${record.withdrawnAt}`);
+  if (record.certificate) items.push(`实办完成 ${record.certificate.completedAt}`, `凭据签发 ${record.certificate.issuedAt}`);
+  supplementaryDetails.replaceChildren(...items.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+  supplementaryOut.textContent = {
+    issued: '补检工单已签发，待维护席办理。',
+    'withdrawal-requested': '撤回申请中，待核实维护席是否实际复检，暂不能重开。',
+    withdrawn: '补检已撤回，可按原诊断号另行安排。',
+    completed: `补检已办结 · 实办 ${record.certificate.completedAt}`,
+  }[state];
+}
+
+for (const name of ['supplementary-archive', 'supplementary-case']) {
+  element(name).addEventListener('input', renderSupplementary);
+}
+
+supplementaryForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (supplementaryIssue.disabled) return;
+  const { archiveId, caseId } = supplementarySelection();
+  try {
+    const order = makeSupplementaryOrder(archiveId, caseId);
+    downloadJSON(order, `diagnostic-supplementary-order-${caseId}-${order.attempt}.json`);
+  } catch (error) {
+    supplementaryOut.textContent = error.message;
+  }
+  renderSupplementary();
+});
+
+supplementaryWithdraw.addEventListener('click', () => {
+  const { archiveId, caseId } = supplementarySelection();
+  try {
+    requestSupplementaryWithdrawal(archiveId, caseId);
+  } catch (error) {
+    supplementaryOut.textContent = error.message;
+  }
+  renderSupplementary();
+});
+
+supplementaryConfirm.addEventListener('click', () => {
+  const { archiveId, caseId } = supplementarySelection();
+  try {
+    confirmSupplementaryWithdrawal(archiveId, caseId);
+  } catch (error) {
+    supplementaryOut.textContent = error.message;
+  }
+  renderSupplementary();
+});
+
+element('supplementary-return').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (supplementaryAccept.disabled) return;
+  const { archiveId, caseId } = supplementarySelection();
+  const file = supplementaryReceipt.files[0];
+  try {
+    if (!file || file.size > 64 * 1024) throw new Error('请选择维护席补检回执。');
+    const receipt = readSupplementaryReceipt(await file.text());
+    const certificate = acceptSupplementaryReceipt(archiveId, caseId, receipt);
+    downloadJSON(certificate, `diagnostic-supplementary-certificate-${caseId}-${certificate.attempt}.json`);
+  } catch (error) {
+    supplementaryOut.textContent = error.message;
+  }
+  renderSupplementary();
+});
+
+supplementaryDownload.addEventListener('click', () => {
+  const { archiveId, caseId } = supplementarySelection();
+  const { record } = supplementaryStatus(archiveId, caseId);
+  if (record?.certificate) {
+    downloadJSON(record.certificate, `diagnostic-supplementary-certificate-${caseId}-${record.certificate.attempt}.json`);
   }
 });

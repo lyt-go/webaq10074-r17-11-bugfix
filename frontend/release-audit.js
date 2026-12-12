@@ -1,5 +1,6 @@
 import { availableReleases, downloadReceipt, issueReceipt, readReceipts } from './release-evidence.js';
-import { formatPosition, locateFrame, readReleaseDirectory } from './release-package.js';
+import { formatPosition, readReleaseDirectory } from './release-package.js';
+import { locateFrame } from './release-locate.js';
 import { createReview, downloadReview } from './maintenance-store.js';
 import { compareReader, recheckReader } from './release-comparison.js';
 import { fetchCabinetDirectory, fetchCabinetOrder } from './release-media-cabinet.js';

@@ -1,9 +1,22 @@
 import { downloadJSON } from './json-download.js';
 import { completeRecheck, findRecheck, readRecheck } from './diagnostic-recheck.js';
+import { completeSupplementary, findSupplementaryCompletion, readSupplementaryOrder } from './diagnostic-supplementary.js';
 import { formatPosition, readReleaseDirectory } from './release-package.js';
 
 const element = id => document.querySelector(`#recheck-${id}`);
 let selected;
+
+function readOrder(text) {
+  let peek;
+  try {
+    peek = JSON.parse(text);
+  } catch {
+    throw new Error('无法读取工单。');
+  }
+  return peek?.type === 'diagnostic-supplementary-order'
+    ? { kind: 'supplementary', order: readSupplementaryOrder(text) }
+    : { kind: 'round', order: readRecheck(text) };
+}
 
 function showResult(result) {
   selected = result;
@@ -31,15 +44,18 @@ form.addEventListener('submit', async event => {
   status.textContent = '正在复检。';
   showResult(null);
   try {
-    if (!file || file.size > 64 * 1024) throw new Error('请选择不超过 64 KiB 的内部复检工单。');
-    const order = readRecheck(await file.text());
+    if (!file || file.size > 64 * 1024) throw new Error('请选择不超过 64 KiB 的内部工单。');
+    const { kind, order } = readOrder(await file.text());
     const [publication, diagnostics] = await Promise.all([
       readReleaseDirectory(publicFiles, 'public'),
       readReleaseDirectory(privateFiles, 'support'),
     ]);
-    const completed = await completeRecheck(order, { publication, diagnostics });
+    const completed = kind === 'supplementary'
+      ? await completeSupplementary(order, { publication, diagnostics })
+      : await completeRecheck(order, { publication, diagnostics });
     element('archive').value = completed.receipt.archiveId;
     element('case').value = completed.receipt.caseId;
+    element('attempt').value = completed.receipt.attempt ?? '';
     status.textContent = '已实际复检并登记。';
     showResult(completed);
   } catch (error) {
@@ -49,13 +65,20 @@ form.addEventListener('submit', async event => {
   }
 });
 
-for (const name of ['archive', 'case']) {
+for (const name of ['archive', 'case', 'attempt']) {
   element(name).addEventListener('input', () => showResult(null));
 }
 element('lookup').addEventListener('submit', event => {
   event.preventDefault();
-  showResult(findRecheck(element('archive').value.trim().toLowerCase(), element('case').value.trim().toLowerCase()));
+  const archive = element('archive').value.trim().toLowerCase();
+  const caseId = element('case').value.trim().toLowerCase();
+  const attempt = element('attempt').value.trim().toLowerCase();
+  showResult(attempt ? findSupplementaryCompletion(archive, caseId, attempt) : findRecheck(archive, caseId));
 });
 element('download').addEventListener('click', () => {
-  if (selected) downloadJSON(selected.receipt, `diagnostic-recheck-receipt-${selected.receipt.caseId}.json`);
+  if (!selected) return;
+  const { receipt } = selected;
+  downloadJSON(receipt, receipt.attempt
+    ? `diagnostic-supplementary-receipt-${receipt.caseId}-${receipt.attempt}.json`
+    : `diagnostic-recheck-receipt-${receipt.caseId}.json`);
 });

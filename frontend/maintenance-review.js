@@ -1,4 +1,5 @@
-import { formatPosition, locateFrame, readReleaseDirectory } from './release-package.js';
+import { formatPosition, readReleaseDirectory } from './release-package.js';
+import { locateFrame } from './release-locate.js';
 import { acceptReview, findAcceptedReview, readReview } from './maintenance-store.js';
 import {
   claimFollowup, closeFollowup, completeFollowup, prepareFollowup, readFollowup, readFollowupClaim,

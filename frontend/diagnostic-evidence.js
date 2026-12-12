@@ -1,4 +1,8 @@
-import { locateFrame } from './release-package.js';
+// 源码定位依赖 source-map 解析，体积较大，仅在实际复验时按需加载。
+async function loadLocateFrame() {
+  const { locateFrame } = await import('./release-locate.js');
+  return locateFrame;
+}
 
 const CAPTURE = 'release-browser-frames';
 const CASE = 'release-diagnostic-case';
@@ -92,6 +96,7 @@ export function readDiagnosticCase(text) {
 export async function replayDiagnosticCase(ticket, directories) {
   matchesBuild(ticket, directories);
   const { publication, diagnostics } = directories;
+  const locateFrame = await loadLocateFrame();
   const positions = [];
   for (const frame of ticket.frames) {
     const { scriptSha256, mapSha256 } = fingerprints(frame.script, directories);

@@ -63,6 +63,23 @@
       <output id="archive-close-status" role="status"></output>
       <ul id="archive-close-details"></ul>
     </section>
+    <section aria-labelledby="archive-supplementary-title">
+      <h2 id="archive-supplementary-title">已结轮补检办理</h2>
+      <form id="archive-supplementary">
+        <label>归档轮次编号 <input id="archive-supplementary-archive" required maxlength="36"></label>
+        <label>诊断单编号 <input id="archive-supplementary-case" required maxlength="36"></label>
+        <button id="archive-supplementary-issue" type="submit" disabled>签发补检工单</button>
+        <button id="archive-supplementary-withdraw" type="button" disabled>申请撤回补检</button>
+        <button id="archive-supplementary-confirm" type="button" disabled>确认撤回补检</button>
+      </form>
+      <output id="archive-supplementary-status" role="status"></output>
+      <ul id="archive-supplementary-details"></ul>
+      <form id="archive-supplementary-return">
+        <label>维护席补检回执 <input id="archive-supplementary-receipt" type="file" accept=".json,application/json" required></label>
+        <button id="archive-supplementary-accept" disabled>登记回执并签发补检凭据</button>
+      </form>
+      <button id="archive-supplementary-download" type="button" disabled>下载补检凭据</button>
+    </section>
   </main>
   <script type="module" src="./diagnostic-archive-page.js"></script>
 </body>

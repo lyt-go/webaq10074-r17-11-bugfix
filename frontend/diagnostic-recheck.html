@@ -13,7 +13,7 @@
     <section aria-labelledby="recheck-form-title">
       <h2 id="recheck-form-title">凭内部工单复检</h2>
       <form id="recheck-work">
-        <label>内部复检工单 <input id="recheck-order" type="file" accept=".json,application/json" required></label>
+        <label>内部复检或补检工单 <input id="recheck-order" type="file" accept=".json,application/json" required></label>
         <label>原公开目录 <input id="recheck-public" type="file" webkitdirectory required multiple></label>
         <label>原私有调试目录 <input id="recheck-support" type="file" webkitdirectory required multiple></label>
         <button id="recheck-run">重新定位并办结复检</button>
@@ -26,6 +26,7 @@
       <form id="recheck-lookup">
         <label>轮次编号 <input id="recheck-archive" required maxlength="36"></label>
         <label>原诊断单号 <input id="recheck-case" required maxlength="36"></label>
+        <label>补检批次号 <input id="recheck-attempt" maxlength="36" placeholder="仅补检回执需要"></label>
         <button>查找</button>
       </form>
       <output id="recheck-lookup-status" role="status"></output>
